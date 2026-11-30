@@ -1,10 +1,17 @@
 #include "plane.hpp"
 
-plane::plane() = default;
+unsigned int plane::nextId = 1;
+
+plane::plane() : id(nextId++) {}
 
 void plane::setName(const std::string &name)
 {
     this->name = name;
+}
+
+unsigned int plane::getId() const
+{
+    return this->id;
 }
 
 STATUSPLANEINSKY plane::getStatusInSky() const

@@ -12,6 +12,8 @@
 class plane
 {
 private:
+    static unsigned int nextId;
+    unsigned int id;
     std::string name;
     cockpit cockpit;
 
@@ -22,7 +24,9 @@ private:
 
 public:
     plane();
+    virtual ~plane() = default;
     void setName(const std::string &);
+    unsigned int getId() const;
     STATUSPLANEINSKY getStatusInSky() const;
     STATUSPLANESTATE getStatusState() const;
     void setStatusInSky(STATUSPLANEINSKY);
