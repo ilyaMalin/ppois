@@ -2,30 +2,9 @@
 
 plane::plane() = default;
 
-unsigned int plane::getAmoutSeat() const
-{
-    return this->cabin.getAmoutSeat();
-}
-
 void plane::setName(const std::string &name)
 {
     this->name = name;
-}
-
-void plane::setSeat(const std::set<int> &seat)
-{
-    for (auto &it : seat)
-    {
-        this->cabin.setSeat(it);
-    }
-}
-
-void plane::vacateSeat(const std::set<int> &seat)
-{
-    for (auto &it : seat)
-    {
-        this->cabin.vacateSeat(it);
-    }
 }
 
 STATUSPLANEINSKY plane::getStatusInSky() const
@@ -50,14 +29,29 @@ void plane::setStatusState(STATUSPLANESTATE status)
 
 void plane::fly()
 {
+    this->statusInSky = STATUSPLANEINSKY::INSKY;
+    this->timeFly.startTimer();
     std::cout << "Самолёт " << this->name << " ЛЕТИТ" << std::endl;
 }
 
 void plane::sendMessage()
 {
+    std::cout << "Time: " << this->timeFly << std::endl;
+    if (this->statusInSky == STATUSPLANEINSKY::INSKY)
+    {
+        std::cout << "Stage: In flight" << std::endl
+                  << "Flight time: " << this->timeFly.getTimeInFlying() << std::endl;
+    }
+    else
+    {
+        std::cout << "Stage: Standby" << std::endl;
+    }
+    std::cout << "Status: " << (this->statusState == STATUSPLANESTATE::ALLGOOD ? "Good" : "Needs repair") << std::endl;
 }
 
 void plane::seat()
 {
+    this->statusInSky = STATUSPLANEINSKY::WAIT;
+    this->timeFly.endTimer();
     std::cout << "Самолёт " << this->name << " ПРИЗЕМЛИЛСЯ" << std::endl;
 }

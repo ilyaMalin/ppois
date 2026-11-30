@@ -1,17 +1,20 @@
 #include "cargoPlane.hpp"
 
-cargoPlane::cargoPlane(size_t maxVoluem) : maxVoluem(maxVoluem)
+cargoPlane::cargoPlane(size_t maxVoluem) : maxVolume(maxVoluem)
 {
     this->cargo.reserve(maxVoluem);
 }
 
 void cargoPlane::appendCargo(const std::string &cargo)
 {
-    if (this->cargo.size() < this->maxVoluem)
+    if (this->cargo.size() < this->maxVolume)
+    {
+        this->cargo.push_back(cargo);
+    }
+
+    if (this->cargo.size() >= this->maxVolume)
     {
         this->workload = WORKLOAD::FULL;
-        this->cargo.push_back(cargo);
-        this->maxVoluem++;
     }
 }
 

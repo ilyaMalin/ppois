@@ -7,23 +7,22 @@
 #include "enum.hpp"
 #include <set>
 #include <iostream>
+#include "data.hpp"
 
 class plane
 {
 private:
     std::string name;
-    cabin cabin;
     cockpit cockpit;
 
     STATUSPLANEINSKY statusInSky = STATUSPLANEINSKY::WAIT;
     STATUSPLANESTATE statusState = STATUSPLANESTATE::ALLGOOD;
 
+    data timeFly;
+
 public:
     plane();
-    unsigned int getAmoutSeat() const;
     void setName(const std::string &);
-    void setSeat(const std::set<int> &);
-    void vacateSeat(const std::set<int> &);
     STATUSPLANEINSKY getStatusInSky() const;
     STATUSPLANESTATE getStatusState() const;
     void setStatusInSky(STATUSPLANEINSKY);

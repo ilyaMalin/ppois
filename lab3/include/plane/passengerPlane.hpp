@@ -5,8 +5,14 @@
 
 class passengerPlane : public plane
 {
+private:
+    cabin cabin;
+
 public:
     passengerPlane(const std::string &);
+    unsigned int getAmountSeat() const;
+    void setSeat(const std::set<int> &);
+    void vacateSeat(const std::set<int> &);
 };
 
 #endif

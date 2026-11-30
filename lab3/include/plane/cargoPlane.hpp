@@ -1,13 +1,13 @@
-#ifndef CARGPLANE_SPP
+#ifndef CARGOPLANE_HPP
 
-#define CARGPLANE_SPP
+#define CARGOPLANE_HPP
 #include "plane.hpp"
 #include <vector>
 
 class cargoPlane : public plane
 {
 private:
-    size_t maxVoluem;
+    size_t maxVolume;
     std::vector<std::string> cargo;
 
     WORKLOAD workload = WORKLOAD::EMPTY;
