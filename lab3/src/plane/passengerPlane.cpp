@@ -12,12 +12,16 @@ unsigned int passengerPlane::getAmountSeat() const
 
 void passengerPlane::setSeat(const std::set<int> &seats)
 {
-    for (int s : seats)
-        passengerCabin.setSeat(s);
+    for (int seat : seats)
+    {
+        passengerCabin.setSeat(seat);
+    }
 }
 
 void passengerPlane::vacateSeat(const std::set<int> &seats)
 {
-    for (int s : seats)
-        passengerCabin.vacateSeat(s);
+    for (int seat : seats)
+    {
+        passengerCabin.vacateSeat(seat);
+    }
 }

@@ -10,39 +10,39 @@ cabin::cabin(unsigned int place)
 
 bool cabin::isSeatTaken(int seatNumber) const
 {
-    auto it = seat.find(seatNumber);
-    if (it == seat.end())
+    auto findSeat = seat.find(seatNumber);
+    if (findSeat == seat.end())
     {
         throw invalidTicketException("Seat does not exist");
     }
 
-    return it->second;
+    return findSeat->second;
 }
 
 void cabin::setSeat(int seatNumber)
 {
-    auto it = seat.find(seatNumber);
-    if (it == seat.end())
+    auto findSeat = seat.find(seatNumber);
+    if (findSeat == seat.end())
     {
         throw invalidTicketException("Seat does not exist");
     }
-    else if (it->second)
+    else if (findSeat->second)
     {
         throw seatAlreadyTakenException("Seat already taken");
     }
 
-    it->second = true;
+    findSeat->second = true;
 }
 
 void cabin::vacateSeat(int seatNumber)
 {
-    auto it = seat.find(seatNumber);
-    if (it == seat.end())
+    auto findSeat = seat.find(seatNumber);
+    if (findSeat == seat.end())
     {
         throw invalidTicketException("Seat does not exist");
     }
 
-    it->second = false;
+    findSeat->second = false;
 }
 
 unsigned int cabin::getAmountSeat() const

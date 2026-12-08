@@ -21,11 +21,11 @@ bool hangar::appendPlane(const std::shared_ptr<plane> &targetPlane)
 
 bool hangar::erasePlane(unsigned int planeId)
 {
-    for (auto it = planeStorage.begin(); it != planeStorage.end(); ++it)
+    for (auto plane = planeStorage.begin(); plane != planeStorage.end(); ++plane)
     {
-        if ((*it)->getId() == planeId)
+        if ((*plane)->getId() == planeId)
         {
-            planeStorage.erase(it);
+            planeStorage.erase(plane);
             return true;
         }
     }
@@ -40,11 +40,11 @@ void hangar::setMaxAmountPlane(unsigned int maxAmount)
 
 void hangar::repairPlane(unsigned int planeId)
 {
-    for (const auto &p : planeStorage)
+    for (const auto &plane : planeStorage)
     {
-        if (p->getId() == planeId)
+        if (plane->getId() == planeId)
         {
-            p->setStatusState(0);
+            plane->setStatusState(0);
             break;
         }
     }

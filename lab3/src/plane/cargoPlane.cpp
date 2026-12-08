@@ -12,6 +12,7 @@ void cargoPlane::appendCargo(const std::string &item)
         workload = 2;
         throw baggageOverweightException("Cargo plane is full");
     }
+
     cargo.push_back(item);
     workload = (cargo.size() >= maxVolume) ? 2 : 1;
 }
