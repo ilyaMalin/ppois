@@ -4,7 +4,7 @@ flight::flight(std::string flightNumber, std::string origin, std::string destina
     : flightNumber(std::move(flightNumber)), origin(std::move(origin)), destination(std::move(destination)),
       delayMinutes(0), boardingOpen(false), departed(false)
 {
-    if (this->flightNumber.empty() || origin == destination)
+    if (this->flightNumber.empty() || this->origin == this->destination)
     {
         throw invalidFlightDataException("Invalid flight");
     }

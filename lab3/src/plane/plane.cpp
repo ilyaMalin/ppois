@@ -2,7 +2,8 @@
 
 unsigned int plane::nextId = 1;
 
-plane::plane() : id(nextId++), name("unnamedPlane") {}
+plane::plane()
+    : id(nextId++), name("unnamedPlane"), statusInSky(0), statusState(0) {}
 
 void plane::setName(const std::string &newName)
 {

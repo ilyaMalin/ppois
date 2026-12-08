@@ -5,7 +5,7 @@ flightAttendant::flightAttendant(std::string badgeId, std::string language, bool
 
 bool flightAttendant::canServeFlight(const std::string &requiredLang) const
 {
-    return safetyCertified && (language == requiredLang || language == "EN");
+    return safetyCertified && (language == requiredLang || requiredLang == "EN");
 }
 
 void flightAttendant::updateCertification(bool certified)

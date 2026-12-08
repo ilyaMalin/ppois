@@ -1,6 +1,6 @@
 #include "cargoPlane.hpp"
 
-cargoPlane::cargoPlane(size_t maxVol) : maxVolume(maxVol)
+cargoPlane::cargoPlane(size_t maxVol) : maxVolume(maxVol), workload(0)
 {
     cargo.reserve(maxVol);
 }
