@@ -1,5 +1,7 @@
 #include "data.hpp"
 
+using namespace std::chrono;
+
 data::data()
 {
     updateCurrentTime();
@@ -7,44 +9,41 @@ data::data()
 
 void data::updateCurrentTime()
 {
-    using namespace std::chrono;
-
     auto now = current_zone()->to_local(system_clock::now());
     auto daysPart = floor<days>(now);
-
     year_month_day ymd{daysPart};
     date = ymd.month() / ymd.day();
-
-    timeOfDay = hh_mm_ss{floor<minutes>(now - daysPart)};
+    timeOfDay = hh_mm_ss<minutes>{floor<minutes>(now - daysPart)};
 }
 
-std::chrono::month_day data::getCorrentTime() const
+month_day data::getCurrentDate() const
 {
-    return this->date;
+    return date;
 }
 
-std::chrono::hh_mm_ss<std::chrono::minutes> data::getCurrentTime() const
+hh_mm_ss<minutes> data::getCurrentTime() const
 {
-    return this->timeOfDay;
+    return timeOfDay;
 }
 
 void data::startTimer()
 {
     updateCurrentTime();
-    timeInFlying = std::chrono::steady_clock::now();
+    timeInFlying = steady_clock::now();
 }
 
-void data::endTimer()
+seconds data::endTimer()
 {
-    auto timerEnd = std::chrono::steady_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(timerEnd - timeInFlying);
+    auto timerEnd = steady_clock::now();
+    lastFlightDuration = duration_cast<seconds>(timerEnd - timeInFlying);
+    return lastFlightDuration;
 }
 
-std::chrono::hh_mm_ss<std::chrono::seconds> data::getTimeInFlying() const
+hh_mm_ss<seconds> data::getTimeInFlying() const
 {
-    auto now = std::chrono::steady_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - timeInFlying);
-    return std::chrono::hh_mm_ss<std::chrono::seconds>{elapsed};
+    auto now = steady_clock::now();
+    auto elapsed = duration_cast<seconds>(now - timeInFlying);
+    return hh_mm_ss<seconds>{elapsed};
 }
 
 std::ostream &operator<<(std::ostream &os, const data &time)

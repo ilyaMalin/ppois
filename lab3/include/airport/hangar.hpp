@@ -1,21 +1,22 @@
 #ifndef HANGAR_HPP
 
 #define HANGAR_HPP
-#include "plane.hpp"
-#include <vector>
+#include "exceptions.hpp"
 #include <memory>
+#include <vector>
+#include "plane.hpp"
 
 class hangar
 {
 private:
-    std::vector<std::shared_ptr<plane>> _hangar;
-    unsigned maxAmountPlane;
+    std::vector<std::shared_ptr<plane>> planeStorage;
+    unsigned int maxAmountPlane;
 
 public:
-    hangar(unsigned = 5);
-    bool appendPlane(std::shared_ptr<plane>);
+    explicit hangar(unsigned int = 5);
+    bool appendPlane(const std::shared_ptr<plane> &);
     bool erasePlane(unsigned int);
-    void setMaxAmountPlane(unsigned);
+    void setMaxAmountPlane(unsigned int);
     void repairPlane(unsigned int);
 };
 

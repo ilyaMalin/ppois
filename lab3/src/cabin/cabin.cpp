@@ -2,28 +2,50 @@
 
 cabin::cabin(unsigned int place)
 {
-    for (int i = 0; i < place; i++)
+    for (unsigned int i = 0; i < place; ++i)
     {
-        this->seat[i] = false;
+        seat[static_cast<int>(i)] = false;
     }
 }
 
-bool cabin::isSeatTaken(const int &seat) const
+bool cabin::isSeatTaken(int seatNumber) const
 {
-    return this->seat.at(seat) == true;
+    auto it = seat.find(seatNumber);
+    if (it == seat.end())
+    {
+        throw invalidTicketException("Seat does not exist");
+    }
+
+    return it->second;
 }
 
-void cabin::setSeat(const int &seat)
+void cabin::setSeat(int seatNumber)
 {
-    this->seat[seat] = true;
+    auto it = seat.find(seatNumber);
+    if (it == seat.end())
+    {
+        throw invalidTicketException("Seat does not exist");
+    }
+    else if (it->second)
+    {
+        throw seatAlreadyTakenException("Seat already taken");
+    }
+
+    it->second = true;
 }
 
-void cabin::vacateSeat(const int &seat)
+void cabin::vacateSeat(int seatNumber)
 {
-    this->seat[seat] = false;
+    auto it = seat.find(seatNumber);
+    if (it == seat.end())
+    {
+        throw invalidTicketException("Seat does not exist");
+    }
+
+    it->second = false;
 }
 
-unsigned int cabin::getAmoutSeat() const
+unsigned int cabin::getAmountSeat() const
 {
-    return this->seat.size();
+    return static_cast<unsigned int>(seat.size());
 }

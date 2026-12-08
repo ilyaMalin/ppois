@@ -1,32 +1,30 @@
 #include "cargoPlane.hpp"
 
-cargoPlane::cargoPlane(size_t maxVoluem) : maxVolume(maxVoluem)
+cargoPlane::cargoPlane(size_t maxVol) : maxVolume(maxVol)
 {
-    this->cargo.reserve(maxVoluem);
+    cargo.reserve(maxVol);
 }
 
-void cargoPlane::appendCargo(const std::string &cargo)
+void cargoPlane::appendCargo(const std::string &item)
 {
-    if (this->cargo.size() < this->maxVolume)
+    if (cargo.size() >= maxVolume)
     {
-        this->cargo.push_back(cargo);
+        workload = 2;
+        throw baggageOverweightException("Cargo plane is full");
     }
-
-    if (this->cargo.size() >= this->maxVolume)
-    {
-        this->workload = WORKLOAD::FULL;
-    }
+    cargo.push_back(item);
+    workload = (cargo.size() >= maxVolume) ? 2 : 1;
 }
 
 std::vector<std::string> cargoPlane::unload()
 {
-    std::vector<std::string> cargo = this->cargo;
-    this->cargo.clear();
-    this->workload = WORKLOAD::EMPTY;
-    return cargo;
+    std::vector<std::string> result = cargo;
+    cargo.clear();
+    workload = 0;
+    return result;
 }
 
-WORKLOAD cargoPlane::getWorkload() const
+int cargoPlane::getWorkload() const
 {
-    return this->workload;
+    return workload;
 }

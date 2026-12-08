@@ -91,14 +91,3 @@ if(TEST_SOURCES)
 else()
     message(STATUS "No test sources found")
 endif()
-
-find_program(DOXYGEN_EXECUTABLE NAMES doxygen)
-
-if(DOXYGEN_EXECUTABLE)
-    add_custom_target(docs
-        COMMAND "${DOXYGEN_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/Doxyfile"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        COMMENT "Generating Doxygen documentation"
-        VERBATIM
-    )
-endif()

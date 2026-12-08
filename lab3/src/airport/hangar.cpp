@@ -1,47 +1,50 @@
 #include "hangar.hpp"
 
-hangar::hangar(unsigned maxAmountPlane) : maxAmountPlane(maxAmountPlane)
+hangar::hangar(unsigned int maxAmount) : maxAmountPlane(maxAmount)
 {
-    this->_hangar.reserve(maxAmountPlane);
+    planeStorage.reserve(maxAmount);
 }
 
-bool hangar::appendPlane(std::shared_ptr<plane> plane)
+bool hangar::appendPlane(const std::shared_ptr<plane> &targetPlane)
 {
-    if (this->_hangar.size() < this->maxAmountPlane)
+    if (!targetPlane)
     {
-        this->_hangar.push_back(plane);
+        throw invalidFlightDataException("Null plane pointer");
+    }
+    if (planeStorage.size() < maxAmountPlane)
+    {
+        planeStorage.push_back(targetPlane);
         return true;
     }
-
     return false;
 }
 
 bool hangar::erasePlane(unsigned int planeId)
 {
-    for (auto plane = this->_hangar.begin(); plane != this->_hangar.end(); plane++)
+    for (auto it = planeStorage.begin(); it != planeStorage.end(); ++it)
     {
-        if ((*plane)->getId() == planeId)
+        if ((*it)->getId() == planeId)
         {
-            this->_hangar.erase(plane);
+            planeStorage.erase(it);
             return true;
         }
     }
     return false;
 }
 
-void hangar::setMaxAmountPlane(unsigned maxAmount)
+void hangar::setMaxAmountPlane(unsigned int maxAmount)
 {
-    this->maxAmountPlane = maxAmount;
-    this->_hangar.reserve(maxAmount);
+    maxAmountPlane = maxAmount;
+    planeStorage.reserve(maxAmount);
 }
 
 void hangar::repairPlane(unsigned int planeId)
 {
-    for (const auto &plane : this->_hangar)
+    for (const auto &p : planeStorage)
     {
-        if (plane->getId() == planeId)
+        if (p->getId() == planeId)
         {
-            plane->setStatusState(STATUSPLANESTATE::ALLGOOD);
+            p->setStatusState(0);
             break;
         }
     }

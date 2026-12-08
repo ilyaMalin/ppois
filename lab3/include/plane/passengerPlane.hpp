@@ -1,15 +1,19 @@
-#ifndef PASSENGERPLANE_SPP
+#ifndef PASSENGERPLANE_HPP
 
-#define PASSENGERPLANE_SPP
+#define PASSENGERPLANE_HPP
+#include "exceptions.hpp"
+#include <set>
+#include <string>
 #include "plane.hpp"
+#include "cabin.hpp"
 
 class passengerPlane : public plane
 {
 private:
-    cabin cabin;
+    cabin passengerCabin;
 
 public:
-    passengerPlane(const std::string &);
+    explicit passengerPlane(const std::string &);
     unsigned int getAmountSeat() const;
     void setSeat(const std::set<int> &);
     void vacateSeat(const std::set<int> &);

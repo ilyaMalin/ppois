@@ -1,12 +1,10 @@
 #ifndef PLANE_HPP
 
 #define PLANE_HPP
+#include "exceptions.hpp"
 #include <string>
 #include "cabin.hpp"
 #include "cockpit.hpp"
-#include "enum.hpp"
-#include <set>
-#include <iostream>
 #include "data.hpp"
 
 class plane
@@ -15,11 +13,9 @@ private:
     static unsigned int nextId;
     unsigned int id;
     std::string name;
-    cockpit cockpit;
-
-    STATUSPLANEINSKY statusInSky = STATUSPLANEINSKY::WAIT;
-    STATUSPLANESTATE statusState = STATUSPLANESTATE::ALLGOOD;
-
+    cockpit flightCockpit;
+    int statusInSky;
+    int statusState;
     data timeFly;
 
 public:
@@ -27,11 +23,10 @@ public:
     virtual ~plane() = default;
     void setName(const std::string &);
     unsigned int getId() const;
-    STATUSPLANEINSKY getStatusInSky() const;
-    STATUSPLANESTATE getStatusState() const;
-    void setStatusInSky(STATUSPLANEINSKY);
-    void setStatusState(STATUSPLANESTATE);
-
+    int getStatusInSky() const;
+    int getStatusState() const;
+    void setStatusInSky(int);
+    void setStatusState(int);
     void fly();
     void sendMessage();
     void seat();

@@ -1,27 +1,23 @@
 #include "passengerPlane.hpp"
 
-passengerPlane::passengerPlane(const std::string &name)
+passengerPlane::passengerPlane(const std::string &planeName)
 {
-    this->setName(name);
+    setName(planeName);
 }
 
 unsigned int passengerPlane::getAmountSeat() const
 {
-    return this->cabin.getAmoutSeat();
+    return passengerCabin.getAmountSeat();
 }
 
-void passengerPlane::setSeat(const std::set<int> &seat)
+void passengerPlane::setSeat(const std::set<int> &seats)
 {
-    for (auto &it : seat)
-    {
-        this->cabin.setSeat(it);
-    }
+    for (int s : seats)
+        passengerCabin.setSeat(s);
 }
 
-void passengerPlane::vacateSeat(const std::set<int> &seat)
+void passengerPlane::vacateSeat(const std::set<int> &seats)
 {
-    for (auto &it : seat)
-    {
-        this->cabin.vacateSeat(it);
-    }
+    for (int s : seats)
+        passengerCabin.vacateSeat(s);
 }
