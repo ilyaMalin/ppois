@@ -1,627 +1,967 @@
-#include "aircraft.hpp"
-#include "airTrafficController.hpp"
-#include "airlinePartner.hpp"
-#include "airport.hpp"
-#include "airportSystem.hpp"
-#include "analyticsReport.hpp"
-#include "baggage.hpp"
-#include "baggageClaim.hpp"
-#include "boardingController.hpp"
-#include "boardingPass.hpp"
-#include "borderControlService.hpp"
-#include "cabin.hpp"
-#include "cargoManifest.hpp"
-#include "cargoPlane.hpp"
-#include "checkInDesk.hpp"
-#include "cockpit.hpp"
-#include "crewMember.hpp"
-#include "crewScheduler.hpp"
-#include "customsControl.hpp"
-#include "data.hpp"
-#include "deicingService.hpp"
-#include "dispatchCenter.hpp"
-#include "dutyFreeShop.hpp"
-#include "emergencyResponse.hpp"
-#include "enum.hpp"
-#include "exceptions.hpp"
-#include "fleetManager.hpp"
-#include "flight.hpp"
-#include "flightAttendant.hpp"
-#include "flightSchedule.hpp"
-#include "fuelDepot.hpp"
-#include "gate.hpp"
-#include "groundHandler.hpp"
-#include "hangar.hpp"
-#include "lostAndFound.hpp"
-#include "lounge.hpp"
-#include "maintenanceHangar.hpp"
-#include "maintenanceRecord.hpp"
-#include "noiseMonitor.hpp"
-#include "parkingLot.hpp"
-#include "passenger.hpp"
-#include "passengerPlane.hpp"
-#include "passportControl.hpp"
-#include "pilot.hpp"
-#include "plane.hpp"
-#include "reservationSystem.hpp"
-#include "runway.hpp"
-#include "securityCheckpoint.hpp"
-#include "securityManager.hpp"
-#include "shuttleBus.hpp"
-#include "slotCoordinator.hpp"
-#include "terminal.hpp"
-#include "ticket.hpp"
-#include "timetable.hpp"
-#include "transitDesk.hpp"
-#include "vipService.hpp"
-#include "weatherReport.hpp"
-
-#include <algorithm>
-#include <cmath>
-#include <functional>
-#include <iostream>
-#include <limits>
-#include <map>
-#include <memory>
-#include <sstream>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <vector>
 #include <windows.h>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <limits>
+#include "aircraft.hpp"
+#include "flight.hpp"
+#include "passenger.hpp"
+#include "crewMember.hpp"
+#include "gate.hpp"
+#include "fuelDepot.hpp"
+#include "maintenanceHangar.hpp"
+#include "deicingService.hpp"
+#include "data.hpp"
 
-namespace
+using std::cin;
+using std::cout;
+using std::string;
+
+static int askInt(const string &p)
 {
-    struct InputClosed
-    {
-    };
-    std::function<void()> update_operations;
+    cout << p;
+    int v = 0;
+    cin >> v;
+    cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    return v;
+}
+static double askDouble(const string &p)
+{
+    cout << p;
+    double v = 0;
+    cin >> v;
+    cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    return v;
+}
+static string askText(const string &p)
+{
+    cout << p;
+    string v;
+    std::getline(cin, v);
+    return v;
+}
 
-    struct FlightRecord
-    {
-        std::string flight_number;
-        std::string origin;
-        std::string destination;
-    };
+struct AircraftSlot
+{
+    aircraft plane;
+    string tailNumber;
+    bool inMaintenance = false;
+    int assignedFlightIndex = -1;
+};
 
-    struct PassengerRecord
-    {
-        std::string passport;
-        std::string full_name;
-    };
+struct CrewSlot
+{
+    crewMember member;
+    string employeeId;
+    string role;
+    int assignedFlightIndex = -1;
+};
 
-    struct BaggageRecord
-    {
-        std::string tag_id;
-        double weight_kg;
-        double fee_at_ten;
-    };
+struct PassengerSlot
+{
+    passenger person;
+    string passportNumber;
+    string fullName;
+    int flightIndex = -1;
+    bool checkedIn = false;
+    bool boarded = false;
+};
 
-    struct AircraftRecord
-    {
-        std::string tail_number;
-        std::string model;
-        int max_seats;
-        int max_weight_tons;
-    };
+struct FlightSlot
+{
+    flight flightObject;
+    string flightNumber;
+    int aircraftIndex = -1;
+    std::vector<int> crewIndices;
+    string gateId;
+    bool boardingOpen = false;
+    bool departed = false;
+};
 
-    struct CrewRecord
-    {
-        std::string employee_id;
-        std::string role;
-        int hours_this_month;
-    };
+struct SystemState
+{
+    std::vector<AircraftSlot> aircraftPool;
+    std::vector<CrewSlot> crewPool;
+    std::vector<PassengerSlot> passengerPool;
+    std::vector<FlightSlot> flightPool;
+    maintenanceHangar maintenance{"HANGAR", 4};
+    fuelDepot fuel{50000.0, 1.2};
+};
+static SystemState state;
 
-    std::string read_string(const std::string &prompt)
+static bool aircraftAvailable(int index)
+{
+    if (index < 0 || index >= (int)state.aircraftPool.size())
+        return false;
+    const auto &a = state.aircraftPool[index];
+    return !a.inMaintenance && a.assignedFlightIndex == -1;
+}
+
+static int countCrewByRole(int flightIndex, const string &wantedRole)
+{
+    int count = 0;
+    for (int ci : state.flightPool[flightIndex].crewIndices)
+        if (state.crewPool[ci].role == wantedRole)
+            ++count;
+    return count;
+}
+
+static bool readyForBoarding(int flightIndex)
+{
+    const auto &f = state.flightPool[flightIndex];
+    return f.aircraftIndex >= 0 && countCrewByRole(flightIndex, "Пилот") >= 1 && countCrewByRole(flightIndex, "Стюард") >= 1 && !f.gateId.empty() && !f.departed;
+}
+
+static void printAircraft(int i)
+{
+    const auto &a = state.aircraftPool[i];
+    string st = a.inMaintenance ? "[ТО]" : (a.assignedFlightIndex >= 0 ? "[рейс]" : "[свободен]");
+    cout << "[" << i << "] " << a.tailNumber << " " << st << "\n";
+}
+static void printCrew(int i)
+{
+    const auto &c = state.crewPool[i];
+    string st = c.assignedFlightIndex >= 0 ? "[рейс]" : "[свободен]";
+    cout << "[" << i << "] " << c.employeeId << " " << c.role << " " << st << "\n";
+}
+static void printPassenger(int i)
+{
+    const auto &p = state.passengerPool[i];
+    string fl = p.flightIndex >= 0 ? state.flightPool[p.flightIndex].flightNumber : "-";
+    string st = p.boarded ? "[на борту]" : (p.checkedIn ? "[check-in]" : "[ожидает]");
+    cout << "[" << i << "] " << p.passportNumber << " " << p.fullName << " рейс:" << fl << " " << st << "\n";
+}
+static void printFlight(int i)
+{
+    const auto &f = state.flightPool[i];
+    string ac = f.aircraftIndex >= 0 ? state.aircraftPool[f.aircraftIndex].tailNumber : "-";
+    string gt = f.gateId.empty() ? "-" : f.gateId;
+    string st = f.departed ? "Отправлен" : f.boardingOpen    ? "Посадка"
+                                       : readyForBoarding(i) ? "Готов"
+                                                             : "Подготовка";
+    cout << "[" << i << "] " << f.flightNumber << " ВС:" << ac
+         << " Экипаж:" << f.crewIndices.size() << " Гейт:" << gt << " " << st << "\n";
+}
+
+static void registerAircraft()
+{
+    string tailNumber = askText("Хвостовой номер: ");
+    string model = askText("Модель: ");
+    int maxSeats = askInt("Мест: ");
+    int maxTons = askInt("Грузоподъёмность (т): ");
+    try
     {
-        std::cout << prompt;
-        if (update_operations)
-            update_operations();
-        std::string value;
-        if (!std::getline(std::cin, value))
-            throw InputClosed{};
-        if (update_operations)
-            update_operations();
-        return value;
+        AircraftSlot slot{aircraft(tailNumber, model, maxSeats, maxTons), tailNumber};
+        state.aircraftPool.push_back(slot);
+        cout << "ВС " << tailNumber << " зарегистрирован.\n";
     }
-
-    template <typename Number>
-    Number read_number(const std::string &prompt, Number minimum, Number maximum)
+    catch (const std::exception &e)
     {
-        while (true)
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void sendToMaintenance()
+{
+    if (state.aircraftPool.empty())
+    {
+        cout << "Парк пуст.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.aircraftPool.size(); ++i)
+        printAircraft(i);
+    int i = askInt("Индекс ВС: ");
+    if (i < 0 || i >= (int)state.aircraftPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &a = state.aircraftPool[i];
+    if (a.inMaintenance)
+    {
+        cout << "Уже в ТО.\n";
+        return;
+    }
+    if (a.assignedFlightIndex >= 0)
+    {
+        cout << "Назначен на рейс " << state.flightPool[a.assignedFlightIndex].flightNumber << " — нельзя в ТО.\n";
+        return;
+    }
+    try
+    {
+        state.maintenance.admitAircraft(a.plane);
+        a.inMaintenance = true;
+        cout << "ВС " << a.tailNumber << " в ТО.\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void returnFromMaintenance()
+{
+    if (state.aircraftPool.empty())
+    {
+        cout << "Парк пуст.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.aircraftPool.size(); ++i)
+        if (state.aircraftPool[i].inMaintenance)
+            printAircraft(i);
+    int i = askInt("Индекс ВС: ");
+    if (i < 0 || i >= (int)state.aircraftPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &a = state.aircraftPool[i];
+    if (!a.inMaintenance)
+    {
+        cout << "Не в ТО.\n";
+        return;
+    }
+    a.plane.clearMaintenance();
+    a.inMaintenance = false;
+    state.maintenance.releaseBay();
+    cout << "ВС " << a.tailNumber << " вернулся из ТО.\n";
+}
+
+static void runAircraftMenu()
+{
+    while (true)
+    {
+        cout << "\n--- Парк ВС (" << state.aircraftPool.size() << ") ---\n"
+             << "1. Регистрация\n2. Показать\n3. В ТО\n4. Из ТО\n0. Назад\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
+            return;
+        switch (choice)
         {
-            std::istringstream input(read_string(prompt));
-            Number value;
-            if ((input >> value) && (input >> std::ws).eof() && std::isfinite(static_cast<double>(value)) && value >= minimum && value <= maximum)
-                return value;
-            std::cout << "Введите число в диапазоне " << minimum << ".." << maximum << ".\n";
+        case 1:
+            registerAircraft();
+            break;
+        case 2:
+            for (int i = 0; i < (int)state.aircraftPool.size(); ++i)
+                printAircraft(i);
+            break;
+        case 3:
+            sendToMaintenance();
+            break;
+        case 4:
+            returnFromMaintenance();
+            break;
+        default:
+            cout << "Неизвестный пункт.\n";
         }
     }
+}
 
-    int read_int(const std::string &prompt, int minimum = 0,
-                 int maximum = std::numeric_limits<int>::max())
+static void registerCrewMember()
+{
+    string employeeId = askText("Табельный номер: ");
+    cout << "Роль [1-Пилот, 2-Стюард]: ";
+    int roleChoice = askInt("");
+    string role = (roleChoice == 1) ? "Пилот" : "Стюард";
+    try
     {
-        return read_number(prompt, minimum, maximum);
+        CrewSlot slot{crewMember(employeeId, role, 0), employeeId, role};
+        state.crewPool.push_back(slot);
+        cout << role << " " << employeeId << " зарегистрирован.\n";
     }
-
-    double read_amount(const std::string &prompt)
+    catch (const std::exception &e)
     {
-        return read_number(prompt, 0.01, std::numeric_limits<double>::max());
+        cout << "Ошибка: " << e.what() << "\n";
     }
+}
 
-    void print_header(const std::string &text)
+static void runCrewMenu()
+{
+    while (true)
     {
-        std::cout << "\n " << text << " \n";
-    }
-
-    const char *yes_no(bool value)
-    {
-        return value ? "да" : "нет";
-    }
-
-    template <typename T>
-    int select_id(const std::map<int, T> &objects, const std::string &prompt)
-    {
-        const int id = read_int(prompt, 1);
-        if (objects.find(id) == objects.end())
-            throw std::runtime_error("Объект с таким номером не найден");
-        return id;
-    }
-
-    using MenuAction = std::pair<std::string, std::function<void()>>;
-
-    void run_menu(const std::string &title, const std::vector<MenuAction> &actions)
-    {
-        while (true)
+        cout << "\n--- Экипаж (" << state.crewPool.size() << ") ---\n"
+             << "1. Регистрация\n2. Показать\n0. Назад\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
+            return;
+        switch (choice)
         {
-            print_header(title);
-            for (std::size_t i = 0; i < actions.size(); ++i)
-                std::cout << i + 1 << ". " << actions[i].first << "\n";
-            std::cout << "0. Назад\n";
-            const int choice = read_int("Выбор: ", 0, static_cast<int>(actions.size()));
-            if (choice == 0)
-                return;
-            try
-            {
-                actions[choice - 1].second();
-            }
-            catch (const airportException &error)
-            {
-                std::cout << "Ошибка: " << error.what() << "\n";
-            }
-            catch (const std::exception &error)
-            {
-                std::cout << "Ошибка: " << error.what() << "\n";
-            }
+        case 1:
+            registerCrewMember();
+            break;
+        case 2:
+            for (int i = 0; i < (int)state.crewPool.size(); ++i)
+                printCrew(i);
+            break;
+        default:
+            cout << "Неизвестный пункт.\n";
         }
+    }
+}
+
+static void createFlight()
+{
+    string number = askText("Номер рейса: ");
+    string origin = askText("Откуда: ");
+    string dest = askText("Куда: ");
+    try
+    {
+        FlightSlot slot{flight(number, origin, dest), number};
+        state.flightPool.push_back(slot);
+        cout << "Рейс " << number << " создан. Назначьте ВС, экипаж, гейт.\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void assignAircraft()
+{
+    if (state.flightPool.empty() || state.aircraftPool.empty())
+    {
+        cout << "Нужны рейсы и ВС.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    if (state.flightPool[fi].departed)
+    {
+        cout << "Рейс отправлен.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.aircraftPool.size(); ++i)
+        printAircraft(i);
+    int ai = askInt("Индекс ВС: ");
+    if (!aircraftAvailable(ai))
+    {
+        cout << "ВС недоступен.\n";
+        return;
+    }
+    auto &f = state.flightPool[fi];
+    if (f.aircraftIndex >= 0)
+        state.aircraftPool[f.aircraftIndex].assignedFlightIndex = -1;
+    f.aircraftIndex = ai;
+    state.aircraftPool[ai].assignedFlightIndex = fi;
+    cout << "ВС " << state.aircraftPool[ai].tailNumber << " на рейс " << f.flightNumber << "\n";
+}
+
+static void assignCrew()
+{
+    if (state.flightPool.empty() || state.crewPool.empty())
+    {
+        cout << "Нужны рейсы и экипаж.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    if (state.flightPool[fi].departed)
+    {
+        cout << "Рейс отправлен.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.crewPool.size(); ++i)
+        printCrew(i);
+    int ci = askInt("Индекс члена экипажа: ");
+    if (ci < 0 || ci >= (int)state.crewPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    if (state.crewPool[ci].assignedFlightIndex >= 0)
+    {
+        cout << "Уже назначен.\n";
+        return;
+    }
+    state.flightPool[fi].crewIndices.push_back(ci);
+    state.crewPool[ci].assignedFlightIndex = fi;
+    cout << state.crewPool[ci].role << " " << state.crewPool[ci].employeeId
+         << " на рейс " << state.flightPool[fi].flightNumber << "\n";
+}
+
+static void assignGate()
+{
+    if (state.flightPool.empty())
+    {
+        cout << "Рейсов нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &f = state.flightPool[fi];
+    if (f.departed)
+    {
+        cout << "Рейс отправлен.\n";
+        return;
+    }
+    string gateId = askText("Код гейта: ");
+    try
+    {
+        gate target(gateId);
+        target.assignFlight(f.flightNumber);
+        f.gateId = gateId;
+        cout << "Гейт " << gateId << " на рейс " << f.flightNumber << "\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void openBoarding()
+{
+    if (state.flightPool.empty())
+    {
+        cout << "Рейсов нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &f = state.flightPool[fi];
+    if (f.departed)
+    {
+        cout << "Уже отправлен.\n";
+        return;
+    }
+    if (f.boardingOpen)
+    {
+        cout << "Уже открыта.\n";
+        return;
+    }
+    if (!readyForBoarding(fi))
+    {
+        cout << "Нельзя открыть посадку. Не хватает:\n";
+        if (f.aircraftIndex < 0)
+            cout << "  - ВС\n";
+        if (countCrewByRole(fi, "Пилот") < 1)
+            cout << "  - пилот\n";
+        if (countCrewByRole(fi, "Стюард") < 1)
+            cout << "  - стюард\n";
+        if (f.gateId.empty())
+            cout << "  - гейт\n";
+        return;
+    }
+    f.flightObject.openBoarding();
+    f.boardingOpen = true;
+    cout << "Посадка на " << f.flightNumber << " открыта.\n";
+}
+
+static void depart()
+{
+    if (state.flightPool.empty())
+    {
+        cout << "Рейсов нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        if (!state.flightPool[i].departed)
+            printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &f = state.flightPool[fi];
+    if (f.departed)
+    {
+        cout << "Уже отправлен.\n";
+        return;
+    }
+    if (!f.boardingOpen)
+    {
+        cout << "Сначала откройте посадку.\n";
+        return;
+    }
+    if (f.flightObject.markDeparted())
+    {
+        f.departed = true;
+        f.boardingOpen = false;
+        cout << "Рейс " << f.flightNumber << " отправлен.\n";
+    }
+}
+
+static void completeFlight()
+{
+    if (state.flightPool.empty())
+    {
+        cout << "Рейсов нет.\n";
+        return;
+    }
+    bool anyDeparted = false;
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        if (state.flightPool[i].departed)
+        {
+            printFlight(i);
+            anyDeparted = true;
+        }
+    if (!anyDeparted)
+    {
+        cout << "Нет отправленных.\n";
+        return;
+    }
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &f = state.flightPool[fi];
+    if (!f.departed)
+    {
+        cout << "Не отправлен.\n";
+        return;
+    }
+    if (f.aircraftIndex >= 0)
+        state.aircraftPool[f.aircraftIndex].assignedFlightIndex = -1;
+    for (int ci : f.crewIndices)
+        state.crewPool[ci].assignedFlightIndex = -1;
+    cout << "Рейс " << f.flightNumber << " завершён. ВС и экипаж свободны.\n";
+}
+
+static void runFlightMenu()
+{
+    while (true)
+    {
+        cout << "\n--- Рейсы (" << state.flightPool.size() << ") ---\n"
+             << "1. Создать\n2. Показать\n3. Назначить ВС\n4. Назначить экипаж\n"
+             << "5. Назначить гейт\n6. Открыть посадку\n7. Отправить\n8. Завершить\n0. Назад\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
+            return;
+        switch (choice)
+        {
+        case 1:
+            createFlight();
+            break;
+        case 2:
+            for (int i = 0; i < (int)state.flightPool.size(); ++i)
+                printFlight(i);
+            break;
+        case 3:
+            assignAircraft();
+            break;
+        case 4:
+            assignCrew();
+            break;
+        case 5:
+            assignGate();
+            break;
+        case 6:
+            openBoarding();
+            break;
+        case 7:
+            depart();
+            break;
+        case 8:
+            completeFlight();
+            break;
+        default:
+            cout << "Неизвестный пункт.\n";
+        }
+    }
+}
+
+static void registerPassenger()
+{
+    string passport = askText("Паспорт: ");
+    string fullName = askText("ФИО: ");
+    try
+    {
+        PassengerSlot slot{passenger(passport, fullName), passport, fullName};
+        state.passengerPool.push_back(slot);
+        cout << fullName << " зарегистрирован.\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void assignPassengerToFlight()
+{
+    if (state.passengerPool.empty() || state.flightPool.empty())
+    {
+        cout << "Нужны пассажиры и рейсы.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.passengerPool.size(); ++i)
+        printPassenger(i);
+    int pi = askInt("Индекс пассажира: ");
+    if (pi < 0 || pi >= (int)state.passengerPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    if (state.passengerPool[pi].flightIndex >= 0)
+    {
+        cout << "Уже назначен.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    if (state.flightPool[fi].departed)
+    {
+        cout << "Рейс отправлен.\n";
+        return;
+    }
+    state.passengerPool[pi].flightIndex = fi;
+    cout << state.passengerPool[pi].fullName << " на рейс " << state.flightPool[fi].flightNumber << "\n";
+}
+
+static void checkInPassenger()
+{
+    if (state.passengerPool.empty())
+    {
+        cout << "Пассажиров нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.passengerPool.size(); ++i)
+        printPassenger(i);
+    int pi = askInt("Индекс пассажира: ");
+    if (pi < 0 || pi >= (int)state.passengerPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &p = state.passengerPool[pi];
+    if (p.flightIndex < 0)
+    {
+        cout << "Не назначен на рейс.\n";
+        return;
+    }
+    if (p.checkedIn)
+    {
+        cout << "Уже получил разрешение.\n";
+        return;
+    }
+    try
+    {
+        p.person.completeCheckIn();
+        p.checkedIn = true;
+        cout << "Разрешение получено.\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void boardPassenger()
+{
+    if (state.passengerPool.empty())
+    {
+        cout << "Пассажиров нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.passengerPool.size(); ++i)
+        printPassenger(i);
+    int pi = askInt("Индекс пассажира: ");
+    if (pi < 0 || pi >= (int)state.passengerPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    auto &p = state.passengerPool[pi];
+    if (p.flightIndex < 0)
+    {
+        cout << "Не назначен на рейс.\n";
+        return;
+    }
+    if (!p.checkedIn)
+    {
+        cout << "Сначала получить разрешние.\n";
+        return;
+    }
+    if (p.boarded)
+    {
+        cout << "Уже на борту.\n";
+        return;
+    }
+    if (!state.flightPool[p.flightIndex].boardingOpen)
+    {
+        cout << "Посадка не открыта.\n";
+        return;
+    }
+    try
+    {
+        p.person.boardAircraft();
+        p.boarded = true;
+        cout << "На борту.\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void showPassengersOnFlight()
+{
+    if (state.flightPool.empty())
+    {
+        cout << "Рейсов нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int fi = askInt("Индекс рейса: ");
+    if (fi < 0 || fi >= (int)state.flightPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    cout << "Пассажиры рейса " << state.flightPool[fi].flightNumber << ":\n";
+    bool any = false;
+    for (int i = 0; i < (int)state.passengerPool.size(); ++i)
+        if (state.passengerPool[i].flightIndex == fi)
+        {
+            printPassenger(i);
+            any = true;
+        }
+    if (!any)
+        cout << "  (нет)\n";
+}
+
+static void runPassengerMenu()
+{
+    while (true)
+    {
+        cout << "\n--- Пассажиры (" << state.passengerPool.size() << ") ---\n"
+             << "1. Регистрация\n2. Показать\n3. Назначить на рейс\n"
+             << "4. Получить расрешение\n5. На борт\n6. Пассажиры рейса\n0. Назад\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
+            return;
+        switch (choice)
+        {
+        case 1:
+            registerPassenger();
+            break;
+        case 2:
+            for (int i = 0; i < (int)state.passengerPool.size(); ++i)
+                printPassenger(i);
+            break;
+        case 3:
+            assignPassengerToFlight();
+            break;
+        case 4:
+            checkInPassenger();
+            break;
+        case 5:
+            boardPassenger();
+            break;
+        case 6:
+            showPassengersOnFlight();
+            break;
+        default:
+            cout << "Неизвестный пункт.\n";
+        }
+    }
+}
+
+static void refuelAircraftAction()
+{
+    if (state.aircraftPool.empty())
+    {
+        cout << "ВС нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.aircraftPool.size(); ++i)
+        printAircraft(i);
+    int ai = askInt("Индекс ВС: ");
+    if (ai < 0 || ai >= (int)state.aircraftPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    double liters = askDouble("Литров: ");
+    try
+    {
+        double cost = state.fuel.refuelAircraft(liters);
+        cout << "Заправлен. Стоимость: " << cost << "\n";
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void deiceAircraftAction()
+{
+    if (state.aircraftPool.empty())
+    {
+        cout << "ВС нет.\n";
+        return;
+    }
+    for (int i = 0; i < (int)state.aircraftPool.size(); ++i)
+        printAircraft(i);
+    int ai = askInt("Индекс ВС: ");
+    if (ai < 0 || ai >= (int)state.aircraftPool.size())
+    {
+        cout << "Неверно.\n";
+        return;
+    }
+    try
+    {
+        deicingService service("PAD-1", 2000.0);
+        double liters = askDouble("Литров жидкости: ");
+        bool done = service.deiceAircraft(state.aircraftPool[ai].plane, liters);
+        cout << (done ? "Обработан.\n" : "Недостаточно жидкости.\n");
+    }
+    catch (const std::exception &e)
+    {
+        cout << "Ошибка: " << e.what() << "\n";
+    }
+}
+
+static void runGroundServicesMenu()
+{
+    while (true)
+    {
+        cout << "\n--- Наземные службы ---\n1. Заправка\n2. Противообледенение\n0. Назад\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
+            return;
+        switch (choice)
+        {
+        case 1:
+            refuelAircraftAction();
+            break;
+        case 2:
+            deiceAircraftAction();
+            break;
+        default:
+            cout << "Неизвестный пункт.\n";
+        }
+    }
+}
+
+static void showSummary()
+{
+    cout << "\n=== Сводка ===\n";
+    int freeA = 0, maintA = 0, busyA = 0;
+    for (const auto &a : state.aircraftPool)
+    {
+        if (a.inMaintenance)
+            ++maintA;
+        else if (a.assignedFlightIndex >= 0)
+            ++busyA;
+        else
+            ++freeA;
+    }
+    cout << "ВС: свободно " << freeA << ", в ТО " << maintA << ", на рейсах " << busyA << "\n";
+    int freeC = 0, busyC = 0;
+    for (const auto &c : state.crewPool)
+    {
+        if (c.assignedFlightIndex >= 0)
+            ++busyC;
+        else
+            ++freeC;
+    }
+    cout << "Экипаж: свободно " << freeC << ", на рейсах " << busyC << "\n";
+    for (int i = 0; i < (int)state.flightPool.size(); ++i)
+        printFlight(i);
+    int wait = 0, chk = 0, brd = 0;
+    for (const auto &p : state.passengerPool)
+    {
+        if (p.boarded)
+            ++brd;
+        else if (p.checkedIn)
+            ++chk;
+        else
+            ++wait;
+    }
+    cout << "Пассажиры: ожидают " << wait << ", check-in " << chk << ", на борту " << brd << "\n";
+    data now;
+    cout << "Системное время: " << now << "\n";
+}
+
+static void runReportsMenu()
+{
+    while (true)
+    {
+        cout << "\n--- Отчёты ---\n1. Сводка\n0. Назад\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
+            return;
+        if (choice == 1)
+            showSummary();
+        else
+            cout << "Неизвестный пункт.\n";
     }
 }
 
 int main()
-try
 {
-    SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
-
-    airport hub("MSQ", "Минск", 2);
-    airportSystem system("AirportCLI", hub);
-    timetable board("TODAY");
-    flightSchedule schedule("WINTER-26");
-    slotCoordinator slots("MSQ");
-    weatherReport weather(10.0, 12, false);
-    dispatchCenter dispatch("MainDispatch", hub, weather);
-    runway main_runway("09L/27R", 3600);
-    airTrafficController atc("MinskTower", 10);
-
-    reservationSystem reservations;
-    checkInDesk check_in("CHK-01");
-    gate boarding_gate("G1", true);
-    boardingController board_ctrl("BC-01");
-    baggageClaim belt("BELT-01");
-    lostAndFound lost_found("LF-01");
-    lounge vip_lounge("BusinessLounge", 20);
-    transitDesk transit("Transit-01", 45);
-    shuttleBus shuttle("BUS-01", 40);
-    vipService vip("VIP-MeetGreet", shuttle);
-    groundHandler handler("GH-A", fuelDepot(50000.0, 1.15));
-    fuelDepot depot(50000.0, 1.15);
-    deicingService deicing("PAD-01", 10000.0);
-    parkingLot parking("P1", 100, 5.0);
-    noiseMonitor noise("NM-01", 85.0);
-
-    maintenanceHangar mro_hangar("MRO-1", 4);
-    fleetManager fleet("FleetOps", mro_hangar);
-    fleet.addAircraft(aircraft("EW-450PO", "Embraer 195", 108, 50));
-
-    crewScheduler scheduler("MainShift");
-    scheduler.registerCrew(crewMember("EMP-01", "Пилот", 25));
-    scheduler.registerCrew(crewMember("EMP-02", "Бортпроводник", 40));
-
-    terminal term("T1", 10);
-    dutyFreeShop shop("DutyFree-Main");
-    borderControlService border("Border-1", passportControl("PP-1", false), customsControl("CUST-1"));
-    securityManager security("ChiefSecurity");
-    security.addCheckpoint(securityCheckpoint("SEC-A1"));
-
-    airlinePartner partner("B2", "Belavia", 50000.0);
-
-    std::map<int, FlightRecord> flights;
-    std::map<int, PassengerRecord> passengers;
-    std::map<int, BaggageRecord> baggages;
-    std::map<int, AircraftRecord> fleet_aircraft;
-    std::map<int, CrewRecord> crew_members;
-
-    fleet_aircraft.emplace(1, AircraftRecord{"EW-450PO", "Embraer 195", 108, 50});
-    crew_members.emplace(2, CrewRecord{"EMP-01", "Пилот", 25});
-    crew_members.emplace(3, CrewRecord{"EMP-02", "Бортпроводник", 40});
-
-    int next_id = 4;
-    int total_flights = 0;
-    int delayed_flights = 0;
-
-    update_operations = [&] {};
-
-    const auto print_flights = [&]
+    SetConsoleCP(CP_UTF8);
+    while (true)
     {
-        if (flights.empty())
+        cout << "\n=== Аэропорт Minsk National ===\n"
+             << "ВС:" << state.aircraftPool.size()
+             << " Рейсы:" << state.flightPool.size()
+             << " Экипаж:" << state.crewPool.size()
+             << " Пассажиры:" << state.passengerPool.size() << "\n"
+             << "1. Парк ВС\n2. Экипаж\n3. Рейсы\n4. Пассажиры\n"
+             << "5. Наземные службы\n6. Отчёты\n0. Выход\n";
+        int choice = askInt("Выбор: ");
+        if (choice == 0)
         {
-            std::cout << "Рейсы в списке отсутствуют.\n";
-            return;
+            cout << "Завершение.\n";
+            return 0;
         }
-        for (const auto &[id, item] : flights)
+        switch (choice)
         {
-            std::cout << "#" << id << " | Рейс " << item.flight_number << " | "
-                      << item.origin << " -> " << item.destination
-                      << " | Броней: " << reservations.bookedCount(item.flight_number) << "\n";
-        }
-    };
-
-    const auto print_passengers = [&]
-    {
-        if (passengers.empty())
-        {
-            std::cout << "Пассажиры не зарегистрированы.\n";
-            return;
-        }
-        for (const auto &[id, pax] : passengers)
-        {
-            std::cout << "#" << id << " | " << pax.full_name
-                      << " | Паспорт: " << pax.passport << "\n";
-        }
-    };
-
-    const auto print_crew = [&]
-    {
-        if (crew_members.empty())
-        {
-            std::cout << "Экипаж пуст.\n";
-            return;
-        }
-        for (const auto &[id, member] : crew_members)
-        {
-            std::cout << "#" << id << " | " << member.employee_id
-                      << " | Роль: " << member.role
-                      << " | Налёт: " << member.hours_this_month << " ч\n";
-        }
-    };
-
-    bool running = true;
-    while (running)
-    {
-        print_header("Система управления аэропортом");
-        std::cout << "1. Показать состояние рейсов и погоды\n"
-                  << "2. Показать пассажиров, экипаж и флот\n"
-                  << "3. Показать наземные службы и инфраструктуру\n"
-                  << "4. Показать терминал, контроль и аналитику\n"
-                  << "5. Задержать рейс и уведомить пассажиров\n"
-                  << "6. Обновить погоду\n"
-                  << "7. Провести посадку у гейта\n"
-                  << "8. Рейсы и слоты\n"
-                  << "9. Пассажиры и багаж\n"
-                  << "10. Экипаж и флот\n"
-                  << "11. Наземное обслуживание и контроль\n"
-                  << "12. Биллинг и аналитика\n"
-                  << "0. Выход\n";
-        const int choice = read_int("Выбор: ");
-        try
-        {
-            switch (choice)
-            {
-            case 1:
-                print_header("Рейсы и погода");
-                std::cout << "Погода безопасна для полётов: " << yes_no(weather.isSafeForOperations()) << "\n"
-                          << "Задержанных рейсов по расписанию: " << board.countDelayedFlights() << "\n"
-                          << "Недельный план рейсов: " << schedule.totalWeeklyFlights() << "\n";
-                print_flights();
-                break;
-            case 2:
-                print_header("Пассажиры, экипаж и флот");
-                print_passengers();
-                for (const auto &[id, bag] : baggages)
-                {
-                    std::cout << "Багаж #" << id << " | Бирка: " << bag.tag_id
-                              << " | Вес: " << bag.weight_kg << " кг"
-                              << " | Доплата (ставка 10): " << bag.fee_at_ten << "\n";
-                }
-                print_crew();
-                for (const auto &[id, plane_item] : fleet_aircraft)
-                {
-                    std::cout << "ВС #" << id << " | Борт: " << plane_item.tail_number
-                              << " | Модель: " << plane_item.model
-                              << " | Мест: " << plane_item.max_seats
-                              << " | Макс. масса: " << plane_item.max_weight_tons << " т\n";
-                }
-                break;
-            case 3:
-                print_header("Наземные службы и инфраструктура");
-                std::cout << "ВПП 09L/27R поддерживает 100 т: " << yes_no(main_runway.supportsAircraftWeight(100)) << "\n"
-                          << "Стыковка 100 -> 160 мин возможна: " << yes_no(transit.canMakeConnection(100, 160)) << "\n";
-                break;
-            case 4:
-            {
-                print_header("Терминал, контроль и аналитика");
-                analyticsReport report("Сессия", std::max(1, total_flights), delayed_flights);
-                std::cout << "Загруженность терминала: " << term.occupancyRatio() * 100.0 << "%\n"
-                          << "Средний чек Duty Free: " << shop.averageReceipt() << "\n"
-                          << "Тревог безопасности: " << yes_no(security.hasAnyAlert()) << "\n"
-                          << "Макс. ожидание на досмотре: " << security.maxWaitMinutes() << " мин\n"
-                          << "Пунктуальность: " << report.punctualityRate() << "% | " << report.summaryText() << "\n";
-                break;
-            }
-            case 5:
-            {
-                print_header("Задержка рейса");
-                const std::string num = read_string("Номер рейса: ");
-                const int mins = read_int("Задержка (мин): ", 1);
-                const int pax_count = read_int("Количество пассажиров для уведомления: ", 1);
-                system.delayAndNotifyFlight(num, mins, pax_count);
-                ++delayed_flights;
-                std::cout << "Задержка зафиксирована, уведомления отправлены.\n";
-                break;
-            }
-            case 6:
-                print_header("Обновление погоды");
-                {
-                    const double vis = read_number("Видимость (км): ", 0.0, 100.0);
-                    const int wind = read_int("Ветер (узлы): ", 0, 200);
-                    const int storm = read_int("Штормовое предупреждение (1 — да, 0 — нет): ", 0, 1);
-                    weather.updateConditions(vis, wind, storm != 0);
-                    dispatch.refreshWeather(vis, wind, storm != 0);
-                    std::cout << "Погода обновлена. Безопасно для полётов: "
-                              << yes_no(weather.isSafeForOperations()) << "\n";
-                }
-                break;
-            case 7:
-            {
-                print_header("Посадка у гейта");
-                const std::string num = read_string("Номер рейса: ");
-                const std::string passport = read_string("Номер паспорта: ");
-                const std::string full_name = read_string("ФИО пассажира: ");
-                const std::string seat = read_string("Место: ");
-                flight f = board.findFlight(num);
-                passenger pax(passport, full_name);
-                pax.completeCheckIn();
-                boarding_gate.releaseGate();
-                boarding_gate.assignFlight(num);
-                boardingPass bp("BP-" + num, "G1", seat);
-                board_ctrl.processBoarding(f, boarding_gate, pax, bp);
-                boarding_gate.releaseGate();
-                std::cout << "Пассажир " << full_name << " прошёл посадку на рейс "
-                          << f.getFlightNumber() << ".\n";
-                break;
-            }
-            case 8:
-                run_menu("Рейсы и слоты", {{"Добавить рейс", [&]
-                                            {
-                                                const std::string num = read_string("Номер рейса: ");
-                                                const std::string from = read_string("Аэропорт вылета: ");
-                                                const std::string to = read_string("Аэропорт прилёта: ");
-                                                const int freq = read_int("Рейсов в неделю по маршруту: ", 0, 168);
-                                                flight f(num, from, to);
-                                                board.addFlight(f);
-                                                system.scheduleFlight(f);
-                                                schedule.setRouteFrequency(from + "-" + to, freq);
-                                                const int id = next_id++;
-                                                flights.emplace(id, FlightRecord{num, from, to});
-                                                ++total_flights;
-                                                std::cout << "Рейс " << f.getFlightNumber() << " добавлен. Номер: " << id << "\n";
-                                            }},
-                                           {"Запросить слот авиакомпании", [&]
-                                            {
-                                                const std::string code = read_string("Код авиакомпании: ");
-                                                const int count = read_int("Количество слотов: ", 1);
-                                                const int max_slots = read_int("Лимит слотов в хабе: ", 1);
-                                                std::cout << "Слот выделен: " << yes_no(slots.requestSlot(code, count, max_slots)) << "\n";
-                                            }},
-                                           {"Освободить слоты авиакомпании", [&]
-                                            {
-                                                const std::string code = read_string("Код авиакомпании: ");
-                                                const int count = read_int("Сколько слотов освободить: ", 1);
-                                                slots.releaseSlots(code, count);
-                                                std::cout << "Слоты освобождены.\n";
-                                            }},
-                                           {"Разрешить вылет", [&]
-                                            {
-                                                const std::string num = read_string("Номер рейса для вылета: ");
-                                                flight f = board.findFlight(num);
-                                                if (dispatch.clearFlightForDeparture(f, main_runway) && atc.authorizeTakeoff(main_runway, num))
-                                                {
-                                                    std::cout << "Вылет рейса " << f.getFlightNumber() << " разрешён.\n";
-                                                    main_runway.freeRunway();
-                                                    atc.releaseSectorSlot();
-                                                }
-                                                else
-                                                {
-                                                    std::cout << "Вылет не разрешён.\n";
-                                                }
-                                            }},
-                                           {"Показать список", print_flights}});
-                break;
-            case 9:
-                run_menu("Пассажиры и багаж", {{"Забронировать место", [&]
-                                                {
-                                                    const std::string num = read_string("Номер рейса: ");
-                                                    const std::string seat = read_string("Место (например, 12A): ");
-                                                    reservations.reserveSeat(num, seat);
-                                                    std::cout << "Место " << seat << " забронировано. Всего броней: "
-                                                              << reservations.bookedCount(num) << "\n";
-                                                }},
-                                               {"Отменить бронь места", [&]
-                                                {
-                                                    const std::string num = read_string("Номер рейса: ");
-                                                    const std::string seat = read_string("Место: ");
-                                                    reservations.cancelSeat(num, seat);
-                                                    std::cout << "Бронь отменена. Осталось броней: "
-                                                              << reservations.bookedCount(num) << "\n";
-                                                }},
-                                               {"Зарегистрировать пассажира и багаж", [&]
-                                                {
-                                                    const std::string passport = read_string("Номер паспорта (мин. 6 символов): ");
-                                                    const std::string full_name = read_string("ФИО пассажира: ");
-                                                    const std::string tag = read_string("Бирка багажа: ");
-                                                    const double weight = read_number("Вес багажа (кг): ", 0.0, 1000.0);
-                                                    passenger pax(passport, full_name);
-                                                    baggage bag(tag, weight, 23.0);
-                                                    check_in.checkInPassenger(pax, bag);
-                                                    const double fee = bag.overweightFee(10.0);
-                                                    const int pax_id = next_id++;
-                                                    const int bag_id = next_id++;
-                                                    passengers.emplace(pax_id, PassengerRecord{passport, full_name});
-                                                    baggages.emplace(bag_id, BaggageRecord{tag, weight, fee});
-                                                    std::cout << "Пассажир зарегистрирован. Номер: " << pax_id
-                                                              << ", багаж #" << bag_id << ", доплата за перевес: " << fee << "\n";
-                                                }},
-                                               {"VIP-сопровождение и бизнес-зал", [&]
-                                                {
-                                                    const std::string passport = read_string("Номер паспорта: ");
-                                                    const std::string full_name = read_string("ФИО пассажира: ");
-                                                    const int vip_flag = read_int("Есть VIP-доступ (1 — да, 0 — нет): ", 0, 1);
-                                                    passenger pax(passport, full_name);
-                                                    std::cout << "VIP-сопровождение: " << yes_no(vip.escortVipPassenger(pax, vip_flag != 0))
-                                                              << ", бизнес-зал: " << yes_no(vip_lounge.admitGuest(vip_flag != 0)) << "\n";
-                                                }},
-                                               {"Бюро находок", [&]
-                                                {
-                                                    const std::string desc = read_string("Описание вещи: ");
-                                                    const int mode = read_int("1 — зарегистрировать, 2 — выдать: ", 1, 2);
-                                                    if (mode == 1)
-                                                    {
-                                                        lost_found.registerLostItem(desc);
-                                                        std::cout << "Вещь зарегистрирована.\n";
-                                                    }
-                                                    else
-                                                    {
-                                                        std::cout << "Вещь выдана: " << yes_no(lost_found.claimItem(desc)) << "\n";
-                                                    }
-                                                }},
-                                               {"Показать список", print_passengers}});
-                break;
-            case 10:
-                run_menu("Экипаж и флот", {{"Добавить ВС и проверить готовность", [&]
-                                            {
-                                                const std::string tail = read_string("Бортовой номер: ");
-                                                const std::string model = read_string("Модель: ");
-                                                const int seats = read_int("Количество мест: ", 1);
-                                                const int max_tons = read_int("Макс. взлётная масса (т): ", 1);
-                                                fleet.addAircraft(aircraft(tail, model, seats, max_tons));
-                                                const int id = next_id++;
-                                                fleet_aircraft.emplace(id, AircraftRecord{tail, model, seats, max_tons});
-                                                const int dist = read_int("Дистанция проверки (км): ", 1);
-                                                const int payload = read_int("Полезная нагрузка (т): ", 0);
-                                                std::cout << "Готовых бортов во флоте: "
-                                                          << fleet.readyAircraftCount(dist, payload) << "\n";
-                                            }},
-                                           {"Добавить сотрудника экипажа", [&]
-                                            {
-                                                const std::string emp_id = read_string("Табельный номер: ");
-                                                const std::string role = read_string("Роль: ");
-                                                const int hours = read_int("Налёт в этом месяце (ч): ", 0);
-                                                const int flight_len = read_int("Длительность рейса для проверки смены (ч): ", 1);
-                                                scheduler.registerCrew(crewMember(emp_id, role, hours));
-                                                const int id = next_id++;
-                                                crew_members.emplace(id, CrewRecord{emp_id, role, hours});
-                                                std::cout << "Сотрудник добавлен. Номер: " << id
-                                                          << ", доступно на смену: " << scheduler.availableCrewCount(flight_len) << "\n";
-                                            }},
-                                           {"Показать экипаж", print_crew}});
-                break;
-            case 11:
-                run_menu("Наземное обслуживание и контроль", {{"Обслужить борт (топливо + багаж)", [&]
-                                                               {
-                                                                   const double liters = read_amount("Литров топлива: ");
-                                                                   const int bags = read_int("Количество единиц багажа: ", 0);
-                                                                   const double cost = handler.serviceFlight(liters, belt, bags);
-                                                                   std::cout << "Стоимость топлива: " << cost << "\n";
-                                                               }},
-                                                              {"Антиобледенительная обработка", [&]
-                                                               {
-                                                                   const double needed = read_amount("Объём реагента (л): ");
-                                                                   aircraft ac("EW-450PO", "Embraer 195", 108, 50);
-                                                                   std::cout << "Обработка выполнена: " << yes_no(deicing.deiceAircraft(ac, needed)) << "\n";
-                                                               }},
-                                                              {"Парковка и замер шума", [&]
-                                                               {
-                                                                   const int action = read_int("1 — въезд, 2 — выезд: ", 1, 2);
-                                                                   if (action == 1)
-                                                                       std::cout << "Место выделено: " << yes_no(parking.parkVehicle()) << "\n";
-                                                                   else
-                                                                       std::cout << "К оплате: " << parking.exitVehicle(read_int("Часов на парковке: ", 0)) << "\n";
-                                                                   const double db = read_number("Уровень шума (дБ): ", 0.0, 200.0);
-                                                                   std::cout << "Норма шума соблюдена: " << yes_no(noise.recordMeasurement(db)) << "\n";
-                                                               }},
-                                                              {"Терминал, Duty Free и погранконтроль", [&]
-                                                               {
-                                                                   const int pax_in = read_int("Впустить пассажиров в терминал: ", 0);
-                                                                   const bool admitted = term.admitPassengers(pax_in);
-                                                                   std::cout << "Допуск в терминал: " << yes_no(admitted)
-                                                                             << ", загруженность: " << term.occupancyRatio() * 100.0 << "%\n";
-                                                                   const double sale = read_amount("Сумма покупки в Duty Free: ");
-                                                                   const int tax_free = read_int("Tax-Free (1 — да, 0 — нет): ", 0, 1);
-                                                                   std::cout << "Итого к оплате: " << shop.registerSale(sale, tax_free != 0) << "\n";
-                                                                   const std::string doc = read_string("Паспорт для погранконтроля: ");
-                                                                   const int months = read_int("Остаток срока действия паспорта (мес): ", 0);
-                                                                   const double val = read_number("Декларируемая сумма (EUR): ", 0.0, std::numeric_limits<double>::max());
-                                                                   const int decl = read_int("Есть товары для декларации (1 — да, 0 — нет): ", 0, 1);
-                                                                   std::cout << "Пограничный контроль пройден: "
-                                                                             << yes_no(border.clearPassengerEntry(doc, months, val, decl != 0)) << "\n";
-                                                               }}});
-                break;
-            case 12:
-                run_menu("Биллинг и аналитика", {{"Рассчитать счёт партнёра", [&]
-                                                  {
-                                                      const int tons = read_int("Масса ВС (т): ", 1);
-                                                      const int hours = read_int("Часы обслуживания: ", 0);
-                                                      const double total = system.settlePartnerInvoice(partner, tons, hours);
-                                                      std::cout << "Счёт оплачен на сумму: " << total << "\n";
-                                                  }},
-                                                 {"Показать сводку аналитики", [&]
-                                                  {
-                                                      analyticsReport report("Сессия", std::max(1, total_flights), delayed_flights);
-                                                      std::cout << "Пунктуальность: " << report.punctualityRate()
-                                                                << "% | " << report.summaryText() << "\n";
-                                                  }}});
-                break;
-            case 0:
-                running = false;
-                break;
-            default:
-                std::cout << "Неизвестная команда.\n";
-                break;
-            }
-        }
-        catch (const airportException &error)
-        {
-            std::cout << "Ошибка: " << error.what() << "\n";
-        }
-        catch (const std::exception &error)
-        {
-            std::cout << "Ошибка: " << error.what() << "\n";
+        case 1:
+            runAircraftMenu();
+            break;
+        case 2:
+            runCrewMenu();
+            break;
+        case 3:
+            runFlightMenu();
+            break;
+        case 4:
+            runPassengerMenu();
+            break;
+        case 5:
+            runGroundServicesMenu();
+            break;
+        case 6:
+            runReportsMenu();
+            break;
+        default:
+            cout << "Неизвестный пункт.\n";
         }
     }
-    return 0;
-}
-catch (const InputClosed &)
-{
-    std::cout << "\nВвод завершён.\n";
-    return 0;
 }
