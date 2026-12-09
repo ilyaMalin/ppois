@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "vertexIterator.hpp"
+#include "adjacentVertexIterator.hpp"
 
 template <typename T>
 class graph
@@ -37,6 +38,11 @@ public:
     using const_iterator = const_vertex_iterator;
     using reverse_iterator = reverse_vertex_iterator;
     using const_reverse_iterator = const_reverse_vertex_iterator;
+
+    using adjacent_vertex_iterator = adjacentVertexIterator<T, false>;
+    using const_adjacent_vertex_iterator = adjacentVertexIterator<T, true>;
+    using reverse_adjacent_vertex_iterator = std::reverse_iterator<adjacent_vertex_iterator>;
+    using const_reverse_adjacent_vertex_iterator = std::reverse_iterator<const_adjacent_vertex_iterator>;
 
     graph() = default;
     graph(const graph &);
@@ -82,6 +88,19 @@ public:
     const_reverse_vertex_iterator rend() const;
     const_reverse_vertex_iterator crbegin() const;
     const_reverse_vertex_iterator crend() const;
+
+    adjacent_vertex_iterator adjacentVerticesBegin(const vertex &);
+    adjacent_vertex_iterator adjacentVerticesEnd(const vertex &);
+    const_adjacent_vertex_iterator adjacentVerticesBegin(const vertex &) const;
+    const_adjacent_vertex_iterator adjacentVerticesEnd(const vertex &) const;
+    const_adjacent_vertex_iterator cadjacentVerticesBegin(const vertex &) const;
+    const_adjacent_vertex_iterator cadjacentVerticesEnd(const vertex &) const;
+    reverse_adjacent_vertex_iterator radjacentVerticesBegin(const vertex &);
+    reverse_adjacent_vertex_iterator radjacentVerticesEnd(const vertex &);
+    const_reverse_adjacent_vertex_iterator radjacentVerticesBegin(const vertex &) const;
+    const_reverse_adjacent_vertex_iterator radjacentVerticesEnd(const vertex &) const;
+    const_reverse_adjacent_vertex_iterator cradjacentVerticesBegin(const vertex &) const;
+    const_reverse_adjacent_vertex_iterator cradjacentVerticesEnd(const vertex &) const;
 
 private:
     std::map<vertex, neighbors> _graph;
