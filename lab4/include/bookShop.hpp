@@ -5,6 +5,7 @@
 #include <string>
 #include <functional>
 #include <algorithm>
+#include <iostream>
 
 class bookShop
 {
@@ -17,7 +18,7 @@ public:
 
     using iterator = std::vector<book>::iterator;
 
-    bookShop(unsigned);
+    bookShop(unsigned = 0);
 
     void setBook(const std::string &, const float &);
     float getCost(const std::string &) const;
@@ -25,6 +26,9 @@ public:
     unsigned getMaxAmount() const;
 
     bool operator==(const bookShop &) const;
+    bool operator<(const bookShop &) const;
+
+    friend std::ostream &operator<<(std::ostream &, const bookShop &);
 
     iterator begin();
     iterator end();

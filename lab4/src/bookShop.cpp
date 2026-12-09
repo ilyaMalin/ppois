@@ -19,6 +19,43 @@ bool bookShop::operator==(const bookShop &other) const
     return true;
 }
 
+bool bookShop::operator<(const bookShop &other) const
+{
+    if (this->_book.size() != other._book.size())
+    {
+        return this->_book.size() < other._book.size();
+    }
+
+    for (std::size_t i = 0; i < this->_book.size(); ++i)
+    {
+        if (this->_book[i]._name != other._book[i]._name)
+        {
+            return this->_book[i]._name < other._book[i]._name;
+        }
+        if (this->_book[i]._cost != other._book[i]._cost)
+        {
+            return this->_book[i]._cost < other._book[i]._cost;
+        }
+    }
+
+    return false;
+}
+
+std::ostream &operator<<(std::ostream &os, const bookShop &shop)
+{
+    os << "{";
+    for (std::size_t i = 0; i < shop._book.size(); ++i)
+    {
+        if (i > 0)
+        {
+            os << ", ";
+        }
+        os << shop._book[i]._name << ":" << shop._book[i]._cost;
+    }
+    os << "}";
+    return os;
+}
+
 bookShop::bookShop(unsigned _maxAmountBook)
 {
     this->_book.reserve(_maxAmountBook);

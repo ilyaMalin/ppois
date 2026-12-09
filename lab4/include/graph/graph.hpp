@@ -106,4 +106,6 @@ private:
     std::map<vertex, neighbors> _graph;
 };
 
+#include "../../src/graph/graph.cpp"
+
 #endif

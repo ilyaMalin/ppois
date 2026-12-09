@@ -44,7 +44,12 @@ file(GLOB_RECURSE LIB_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
-list(REMOVE_ITEM LIB_SOURCES "${APP_ENTRY_POINT}")
+list(REMOVE_ITEM LIB_SOURCES
+    "${APP_ENTRY_POINT}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/graph.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/adjacentVertexIterator.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/vertexIterator.cpp"
+)
 
 if(NOT LIB_SOURCES)
     message(FATAL_ERROR "No library sources found in src/")

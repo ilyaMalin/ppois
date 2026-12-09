@@ -1,6 +1,3 @@
-#ifndef ADJACENTVERTEXITERATOR_TPP
-
-#define ADJACENTVERTEXITERATOR_TPP
 #include "../../include/graph/adjacentVertexIterator.hpp"
 
 template <typename T, bool isConst>
@@ -90,5 +87,3 @@ bool adjacentVertexIterator<T, isConst>::operator!=(const adjacentVertexIterator
 {
     return !(*this == other);
 }
-
-#endif

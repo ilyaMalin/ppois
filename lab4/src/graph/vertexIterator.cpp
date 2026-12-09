@@ -1,6 +1,3 @@
-#ifndef VERTEXITERATOR_TPP
-
-#define VERTEXITERATOR_TPP
 #include "../../include/graph/vertexIterator.hpp"
 
 template <typename T, bool isConst>
@@ -96,5 +93,3 @@ bool vertexIterator<T, isConst>::operator!=(const vertexIterator<T, otherConst> 
 {
     return !(*this == other);
 }
-
-#endif
