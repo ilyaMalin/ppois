@@ -6,7 +6,7 @@ on:
       - "lab4"
       - "main"
     tags:
-      - "v*"   
+      - "lab4-v*"   
     paths:
       - 'lab4/**'
       - '.github/workflows/lab4.yml'
@@ -124,7 +124,7 @@ jobs:
   release:
     name: Create GitHub Release
     needs: test
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/lab4-v')
     runs-on: windows-latest
 
     permissions:
