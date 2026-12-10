@@ -12,6 +12,7 @@
 
 #include "vertexIterator.hpp"
 #include "adjacentVertexIterator.hpp"
+#include "edgeIterator.hpp"
 
 template <typename T>
 class graph
@@ -44,6 +45,11 @@ public:
     using reverse_adjacent_vertex_iterator = std::reverse_iterator<adjacent_vertex_iterator>;
     using const_reverse_adjacent_vertex_iterator = std::reverse_iterator<const_adjacent_vertex_iterator>;
 
+    using edge_iterator = edgeIterator<T, false>;
+    using const_edge_iterator = edgeIterator<T, true>;
+    using reverse_edge_iterator = std::reverse_iterator<edge_iterator>;
+    using const_reverse_edge_iterator = std::reverse_iterator<const_edge_iterator>;
+
     graph() = default;
     graph(const graph &);
     ~graph() = default;
@@ -67,6 +73,7 @@ public:
     void removeVertex(const vertex &);
     void removeVertex(const_vertex_iterator);
     void removeEdge(const edge &);
+    void removeEdge(const_edge_iterator);
 
     bool containsVertex(const vertex &) const;
     bool containsEdge(const edge &) const;
@@ -101,6 +108,19 @@ public:
     const_reverse_adjacent_vertex_iterator radjacentVerticesEnd(const vertex &) const;
     const_reverse_adjacent_vertex_iterator cradjacentVerticesBegin(const vertex &) const;
     const_reverse_adjacent_vertex_iterator cradjacentVerticesEnd(const vertex &) const;
+
+    edge_iterator edgesBegin();
+    edge_iterator edgesEnd();
+    const_edge_iterator edgesBegin() const;
+    const_edge_iterator edgesEnd() const;
+    const_edge_iterator cedgesBegin() const;
+    const_edge_iterator cedgesEnd() const;
+    reverse_edge_iterator redgesBegin();
+    reverse_edge_iterator redgesEnd();
+    const_reverse_edge_iterator redgesBegin() const;
+    const_reverse_edge_iterator redgesEnd() const;
+    const_reverse_edge_iterator credgesBegin() const;
+    const_reverse_edge_iterator credgesEnd() const;
 
 private:
     std::map<vertex, neighbors> _graph;

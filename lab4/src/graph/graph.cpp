@@ -100,6 +100,28 @@ void graph<T>::addVertex(const vertex &vertex)
 }
 
 template <typename T>
+void graph<T>::addEdge(const edge &edge)
+{
+    auto itFirst = _graph.find(edge.first);
+    auto itSecond = _graph.find(edge.second);
+
+    if (itFirst == _graph.end() || itSecond == _graph.end())
+    {
+        throw std::invalid_argument("Cannot add edge: one or both vertices do not exist");
+    }
+    else if (itFirst->second.find(edge.second) != itFirst->second.end())
+    {
+        throw std::invalid_argument("Edge already exists in the graph");
+    }
+
+    itFirst->second.insert(edge.second);
+    if (edge.first != edge.second)
+    {
+        itSecond->second.insert(edge.first);
+    }
+}
+
+template <typename T>
 void graph<T>::removeVertex(const vertex &vertex)
 {
     auto it = _graph.find(vertex);
@@ -132,9 +154,56 @@ void graph<T>::removeVertex(const_vertex_iterator it)
 }
 
 template <typename T>
+void graph<T>::removeEdge(const edge &edge)
+{
+    auto itFirst = _graph.find(edge.first);
+    auto itSecond = _graph.find(edge.second);
+
+    if (itFirst == _graph.end() || itSecond == _graph.end())
+    {
+        throw std::out_of_range("Cannot remove edge: one or both vertices do not exist");
+    }
+
+    auto edgeIt = itFirst->second.find(edge.second);
+    if (edgeIt == itFirst->second.end())
+    {
+        throw std::out_of_range("Cannot remove edge: edge does not exist");
+    }
+
+    itFirst->second.erase(edgeIt);
+    if (edge.first != edge.second)
+    {
+        itSecond->second.erase(edge.first);
+    }
+}
+
+template <typename T>
+void graph<T>::removeEdge(const_edge_iterator it)
+{
+    if (it._container != &_graph || it._mapIt == _graph.end() || it._setIt == it._mapIt->second.end())
+    {
+        throw std::out_of_range("Cannot remove edge: invalid or end edge iterator");
+    }
+
+    edge target = *it;
+    removeEdge(target);
+}
+
+template <typename T>
 bool graph<T>::containsVertex(const vertex &vertex) const
 {
     return _graph.find(vertex) != _graph.end();
+}
+
+template <typename T>
+bool graph<T>::containsEdge(const edge &edge) const
+{
+    auto it = _graph.find(edge.first);
+    if (it == _graph.end())
+    {
+        return false;
+    }
+    return it->second.find(edge.second) != it->second.end();
 }
 
 template <typename T>
@@ -144,15 +213,43 @@ typename graph<T>::size_type graph<T>::getAmountVertex() const
 }
 
 template <typename T>
-typename graph<T>::size_type graph<T>::getVertexDegree(const vertex &v) const
+typename graph<T>::size_type graph<T>::getAmountEdge() const
 {
-    auto it = _graph.find(v);
+    size_type count = 0;
+    for (auto it = cedgesBegin(); it != cedgesEnd(); ++it)
+    {
+        ++count;
+    }
+
+    return count;
+}
+
+template <typename T>
+typename graph<T>::size_type graph<T>::getVertexDegree(const vertex &vertex) const
+{
+    auto it = _graph.find(vertex);
+
     if (it == _graph.end())
     {
         throw std::out_of_range("Cannot get vertex degree: vertex does not exist");
     }
 
     return it->second.size();
+}
+
+template <typename T>
+typename graph<T>::size_type graph<T>::getEdgeDegree(const edge &edge) const
+{
+    if (!containsEdge(edge))
+    {
+        throw std::out_of_range("Cannot get edge degree: edge does not exist");
+    }
+    else if (edge.first == edge.second)
+    {
+        return getVertexDegree(edge.first) - 1;
+    }
+
+    return getVertexDegree(edge.first) + getVertexDegree(edge.second) - 2;
 }
 
 template <typename T>
@@ -321,4 +418,86 @@ template <typename T>
 typename graph<T>::const_reverse_adjacent_vertex_iterator graph<T>::cradjacentVerticesEnd(const vertex &vertex) const
 {
     return radjacentVerticesEnd(vertex);
+}
+
+template <typename T>
+typename graph<T>::edge_iterator graph<T>::edgesBegin()
+{
+    if (_graph.empty())
+    {
+        return edgesEnd();
+    }
+
+    return edge_iterator(&_graph, _graph.begin(), _graph.begin()->second.begin(), true);
+}
+
+template <typename T>
+typename graph<T>::edge_iterator graph<T>::edgesEnd()
+{
+    return edge_iterator(&_graph, _graph.end(), typename neighbors::const_iterator{}, false);
+}
+
+template <typename T>
+typename graph<T>::const_edge_iterator graph<T>::edgesBegin() const
+{
+    if (_graph.empty())
+    {
+        return edgesEnd();
+    }
+
+    return const_edge_iterator(&_graph, _graph.begin(), _graph.begin()->second.begin(), true);
+}
+
+template <typename T>
+typename graph<T>::const_edge_iterator graph<T>::edgesEnd() const
+{
+    return const_edge_iterator(&_graph, _graph.end(), typename neighbors::const_iterator{}, false);
+}
+
+template <typename T>
+typename graph<T>::const_edge_iterator graph<T>::cedgesBegin() const
+{
+    return edgesBegin();
+}
+
+template <typename T>
+typename graph<T>::const_edge_iterator graph<T>::cedgesEnd() const
+{
+    return edgesEnd();
+}
+
+template <typename T>
+typename graph<T>::reverse_edge_iterator graph<T>::redgesBegin()
+{
+    return reverse_edge_iterator(edgesEnd());
+}
+
+template <typename T>
+typename graph<T>::reverse_edge_iterator graph<T>::redgesEnd()
+{
+    return reverse_edge_iterator(edgesBegin());
+}
+
+template <typename T>
+typename graph<T>::const_reverse_edge_iterator graph<T>::redgesBegin() const
+{
+    return const_reverse_edge_iterator(edgesEnd());
+}
+
+template <typename T>
+typename graph<T>::const_reverse_edge_iterator graph<T>::redgesEnd() const
+{
+    return const_reverse_edge_iterator(edgesBegin());
+}
+
+template <typename T>
+typename graph<T>::const_reverse_edge_iterator graph<T>::credgesBegin() const
+{
+    return redgesBegin();
+}
+
+template <typename T>
+typename graph<T>::const_reverse_edge_iterator graph<T>::credgesEnd() const
+{
+    return redgesEnd();
 }

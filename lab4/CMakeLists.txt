@@ -49,6 +49,7 @@ list(REMOVE_ITEM LIB_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/graph.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/adjacentVertexIterator.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/vertexIterator.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/graph/edgeIterator.cpp"
 )
 
 if(NOT LIB_SOURCES)
