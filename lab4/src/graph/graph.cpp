@@ -501,3 +501,99 @@ typename graph<T>::const_reverse_edge_iterator graph<T>::credgesEnd() const
 {
     return redgesEnd();
 }
+
+template <typename T>
+typename graph<T>::incident_edge_iterator graph<T>::incidentEdgesBegin(const vertex &vertex)
+{
+    auto it = _graph.find(vertex);
+    if (it == _graph.end())
+    {
+        throw std::out_of_range("Cannot get incident edges: vertex does not exist");
+    }
+
+    return incident_edge_iterator(vertex, &(it->second), it->second.begin());
+}
+
+template <typename T>
+typename graph<T>::incident_edge_iterator graph<T>::incidentEdgesEnd(const vertex &vertex)
+{
+    auto it = _graph.find(vertex);
+    if (it == _graph.end())
+    {
+        throw std::out_of_range("Cannot get incident edges: vertex does not exist");
+    }
+
+    return incident_edge_iterator(vertex, &(it->second), it->second.end());
+}
+
+template <typename T>
+typename graph<T>::const_incident_edge_iterator graph<T>::incidentEdgesBegin(const vertex &vertex) const
+{
+    auto it = _graph.find(vertex);
+    if (it == _graph.end())
+    {
+        throw std::out_of_range("Cannot get incident edges: vertex does not exist");
+    }
+
+    return const_incident_edge_iterator(vertex, &(it->second), it->second.begin());
+}
+
+template <typename T>
+typename graph<T>::const_incident_edge_iterator graph<T>::incidentEdgesEnd(const vertex &vertex) const
+{
+    auto it = _graph.find(vertex);
+    if (it == _graph.end())
+    {
+        throw std::out_of_range("Cannot get incident edges: vertex does not exist");
+    }
+
+    return const_incident_edge_iterator(vertex, &(it->second), it->second.end());
+}
+
+template <typename T>
+typename graph<T>::const_incident_edge_iterator graph<T>::cincidentEdgesBegin(const vertex &vertex) const
+{
+    return incidentEdgesBegin(vertex);
+}
+
+template <typename T>
+typename graph<T>::const_incident_edge_iterator graph<T>::cincidentEdgesEnd(const vertex &vertex) const
+{
+    return incidentEdgesEnd(vertex);
+}
+
+template <typename T>
+typename graph<T>::reverse_incident_edge_iterator graph<T>::rincidentEdgesBegin(const vertex &vertex)
+{
+    return reverse_incident_edge_iterator(incidentEdgesEnd(vertex));
+}
+
+template <typename T>
+typename graph<T>::reverse_incident_edge_iterator graph<T>::rincidentEdgesEnd(const vertex &vertex)
+{
+    return reverse_incident_edge_iterator(incidentEdgesBegin(vertex));
+}
+
+template <typename T>
+typename graph<T>::const_reverse_incident_edge_iterator graph<T>::rincidentEdgesBegin(const vertex &vertex) const
+{
+    return const_reverse_incident_edge_iterator(incidentEdgesEnd(vertex));
+}
+
+template <typename T>
+typename graph<T>::const_reverse_incident_edge_iterator graph<T>::rincidentEdgesEnd(const vertex &vertex) const
+{
+    return const_reverse_incident_edge_iterator(incidentEdgesBegin(vertex));
+}
+
+template <typename T>
+typename graph<T>::const_reverse_incident_edge_iterator graph<T>::crincidentEdgesBegin(const vertex &vertex) const
+{
+    return rincidentEdgesBegin(vertex);
+}
+
+template <typename T>
+typename graph<T>::const_reverse_incident_edge_iterator graph<T>::crincidentEdgesEnd(const vertex &vertex) const
+{
+    return rincidentEdgesEnd(vertex);
+}

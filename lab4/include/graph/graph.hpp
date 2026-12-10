@@ -13,6 +13,7 @@
 #include "vertexIterator.hpp"
 #include "adjacentVertexIterator.hpp"
 #include "edgeIterator.hpp"
+#include "incidentEdgeIterator.hpp"
 
 template <typename T>
 class graph
@@ -49,6 +50,11 @@ public:
     using const_edge_iterator = edgeIterator<T, true>;
     using reverse_edge_iterator = std::reverse_iterator<edge_iterator>;
     using const_reverse_edge_iterator = std::reverse_iterator<const_edge_iterator>;
+
+    using incident_edge_iterator = incidentEdgeIterator<T, false>;
+    using const_incident_edge_iterator = incidentEdgeIterator<T, true>;
+    using reverse_incident_edge_iterator = std::reverse_iterator<incident_edge_iterator>;
+    using const_reverse_incident_edge_iterator = std::reverse_iterator<const_incident_edge_iterator>;
 
     graph() = default;
     graph(const graph &);
@@ -121,6 +127,19 @@ public:
     const_reverse_edge_iterator redgesEnd() const;
     const_reverse_edge_iterator credgesBegin() const;
     const_reverse_edge_iterator credgesEnd() const;
+
+    incident_edge_iterator incidentEdgesBegin(const vertex &v);
+    incident_edge_iterator incidentEdgesEnd(const vertex &v);
+    const_incident_edge_iterator incidentEdgesBegin(const vertex &v) const;
+    const_incident_edge_iterator incidentEdgesEnd(const vertex &v) const;
+    const_incident_edge_iterator cincidentEdgesBegin(const vertex &v) const;
+    const_incident_edge_iterator cincidentEdgesEnd(const vertex &v) const;
+    reverse_incident_edge_iterator rincidentEdgesBegin(const vertex &v);
+    reverse_incident_edge_iterator rincidentEdgesEnd(const vertex &v);
+    const_reverse_incident_edge_iterator rincidentEdgesBegin(const vertex &v) const;
+    const_reverse_incident_edge_iterator rincidentEdgesEnd(const vertex &v) const;
+    const_reverse_incident_edge_iterator crincidentEdgesBegin(const vertex &v) const;
+    const_reverse_incident_edge_iterator crincidentEdgesEnd(const vertex &v) const;
 
 private:
     std::map<vertex, neighbors> _graph;
