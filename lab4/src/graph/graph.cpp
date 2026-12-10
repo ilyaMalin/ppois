@@ -65,7 +65,7 @@ bool graph<T>::operator>=(const graph &other) const
 template <typename U>
 std::ostream &operator<<(std::ostream &os, const graph<U> &graph)
 {
-    if (graph)
+    if (graph.empty())
     {
         os << "{}";
         return os;
