@@ -98,18 +98,18 @@ jobs:
           -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++"
 
       - name: Build Release executable
-        run: cmake --build build/release --target main --parallel 8
+        run: cmake --build build/release --target lab4 --parallel 8
 
       - name: Prepare release files
         run: |
           mkdir -p dist
-          cp build/release/main.exe dist/main.exe
+          cp build/release/lab4.exe dist/lab4.exe
 
       - name: Upload executable
         uses: actions/upload-artifact@v7
         with:
           name: lab4
-          path: lab4/dist/main.exe
+          path: lab4/dist/lab4.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -134,7 +134,7 @@ jobs:
       - name: Download executable
         uses: actions/download-artifact@v8
         with:
-          name: main
+          name: lab4
           path: dist
 
       - name: Publish Release
@@ -143,4 +143,4 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Lab 4 ${{ github.ref_name }}
           generate_release_notes: true
-          files: dist/main.exe
+          files: dist/lab4.exe
