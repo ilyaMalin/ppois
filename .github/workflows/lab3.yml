@@ -101,12 +101,12 @@ jobs:
           -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++"
 
       - name: Build Release executable
-        run: cmake --build build/release --target lab3 --parallel 8
+        run: cmake --build build/release --target main --parallel 8
 
       - name: Prepare release files
         run: |
           mkdir -p dist
-          cp build/release/lab3.exe dist/lab3.exe
+          cp build/release/main.exe dist/lab3.exe
 
       - name: Upload executable
         uses: actions/upload-artifact@v7
