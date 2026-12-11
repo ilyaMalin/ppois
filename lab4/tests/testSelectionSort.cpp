@@ -204,3 +204,43 @@ TEST(REVERSEDEQUE)
 
     CHECK_ARRAY_EQUAL(vec, result, result.size());
 }
+
+TEST(ITERATOR_RAW_POINTER_AND_SINGLE_ELEMENT)
+{
+    int arr[] = {4, 2, 4, 1, 2};
+    int expected[] = {1, 2, 2, 4, 4};
+
+    selectionSort(arr, arr, std::less<int>{});
+
+    selectionSort(arr, arr + 1, std::less<int>{});
+    CHECK_EQUAL(4, arr[0]);
+
+    selectionSort(arr, arr + 5, std::less<int>{});
+    CHECK_ARRAY_EQUAL(expected, arr, 5);
+}
+
+TEST(VECTOR_SINGLE_AND_DUPLICATES)
+{
+    std::vector<int> single = {42};
+    selectionSort(single, std::less<int>{});
+    CHECK_EQUAL(42, single[0]);
+
+    std::vector<int> dups = {5, 1, 5, 2, 1, 3};
+    std::vector<int> expected = {1, 1, 2, 3, 5, 5};
+    selectionSort(dups, std::less<int>{});
+    CHECK_ARRAY_EQUAL(expected, dups, expected.size());
+}
+
+TEST(DEQUE_SINGLE_AND_DUPLICATES)
+{
+    std::deque<int> single = {9};
+    selectionSort(single.begin(), single.end());
+    CHECK_EQUAL(9, single[0]);
+
+    std::deque<int> dups = {3, 1, 3, 2, 1};
+    selectionSort(dups.begin(), dups.end());
+
+    std::vector<int> actual(dups.begin(), dups.end());
+    std::vector<int> expected = {1, 1, 2, 3, 3};
+    CHECK_ARRAY_EQUAL(expected, actual, expected.size());
+}

@@ -57,13 +57,14 @@ std::ostream &operator<<(std::ostream &os, const bookShop &shop)
 }
 
 bookShop::bookShop(unsigned _maxAmountBook)
+    : _maxAmount(_maxAmountBook)
 {
     this->_book.reserve(_maxAmountBook);
 }
 
 void bookShop::setBook(const std::string &_name, const float &_cost)
 {
-    if (this->_book.size() < this->_book.capacity())
+    if (this->_book.size() < this->_maxAmount)
     {
         this->_book.push_back({_name, _cost});
     }
@@ -87,7 +88,7 @@ std::string bookShop::getName(const float &_cost) const
 
 unsigned bookShop::getMaxAmount() const
 {
-    return this->_book.capacity();
+    return this->_maxAmount;
 }
 
 bookShop::iterator bookShop::begin()

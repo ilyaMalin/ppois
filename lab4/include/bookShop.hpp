@@ -35,6 +35,7 @@ public:
 
 private:
     std::vector<book> _book;
+    unsigned _maxAmount;
 };
 
 #endif
